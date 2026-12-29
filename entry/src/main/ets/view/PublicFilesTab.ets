@@ -159,7 +159,7 @@
 // }
 
 import { FileManager } from '../common/utils/FileManager';
-import { fileIo } from '@kit.CoreFileKit';
+import { writeFile } from '../common/utils/WriteFile';
 import { photoPickerGetUri } from '../common/utils/PictureSaving';
 import { FileInfo } from '../common/utils/FileManager';
 import { readFile } from '../common/utils/ReadFile';
@@ -168,6 +168,7 @@ import fs from '@ohos.file.fs';
 
 @Component
 export struct publicFilesTab {
+  @StorageLink('fileIoBusy') fileIoBusy: boolean = false;
   // 新增状态变量
   @State fileList: Array<FileInfo> = []; // 文件列表
   @State searchKeyword: string = ''; // 搜索关键字
@@ -289,12 +290,10 @@ export struct publicFilesTab {
 
   // 查看文件内容
   private async viewFileContent(filename: string) {
-    if (this.fileManager) {
+    if (this.fileManager && !this.fileIoBusy) {
+      this.fileIoBusy = true;
       try {
-        const content = readFile(filename);
-        console.log(`文件内容:${content}`);
-
-
+        const content: string = await readFile(filename);
         this.selectedFile = filename;
         this.fileContent = content;
         this.showFileContent = true;
@@ -305,6 +304,8 @@ export struct publicFilesTab {
         setTimeout(() => {
           this.showSaveSuccess = false;
         }, 3000);
+      } finally {
+        this.fileIoBusy = false;
       }
     }
   }
@@ -359,24 +360,16 @@ export struct publicFilesTab {
       return;
     }
 
+    if (this.fileIoBusy) {
+      return;
+    }
+    this.fileIoBusy = true;
     try {
-      console.log(`开始更新文件内容: ${this.selectedFile}`);
-
-      // 获取文件路径
-      const context = this.getUIContext().getHostContext() as Context;
-      const filesDir = context.filesDir;
-      const filePath = filesDir + '/' + this.selectedFile;
-
-      console.log(`更新文件路径: ${filePath}`);
-
-      // 创建文件流并写入内容
-      let fileStream = fileIo.createStreamSync(filePath, "w+");
-
-      fileStream.writeSync(this.fileContent);
-      fileStream.close();
-
-      console.log(`文件内容更新成功: ${this.selectedFile}`);
-      console.log(`写入的内容长度: ${this.fileContent.length}`);
+      try {
+        await writeFile(this.fileContent, this.selectedFile);
+      } finally {
+        this.fileIoBusy = false;
+      }
 
       // 显示成功提示
       this.saveMessage = '文件内容已保存';
@@ -911,5 +904,6 @@ export struct publicFilesTab {
     .width('100%')
     .height('100%')
     .backgroundColor('#F5F5F5')
+    .enabled(!this.fileIoBusy)
   }
 }

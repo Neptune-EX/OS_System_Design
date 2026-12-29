@@ -15,7 +15,6 @@
 
 import { fileIo } from '@kit.CoreFileKit';
 import { common } from '@kit.AbilityKit';
-import { hilog } from '@kit.PerformanceAnalysisKit';
 
 const uiContext: UIContext | undefined = AppStorage.get('uiContext');
 let context = uiContext!.getHostContext() as common.UIAbilityContext;
@@ -27,20 +26,12 @@ let filesDir = context.filesDir;
  * @param content Contents to be written to the file
  */
 
-export function writeFile(content: string,filename: string): void {
+export async function writeFile(content: string, filename: string): Promise<void> {
+  const filePath: string = filesDir + '/' + (filename || 'test');
+  const fileStream: fileIo.Stream = await fileIo.createStream(filePath, "w+");
   try {
-    let filePath=''
-    if(filename!=''){
-      filePath = filesDir + '/'+filename;
-    }else{
-      filePath= filesDir + '/test';
-    }
-
-    // Open a file stream based on the file path.
-    let fileStream = fileIo.createStreamSync(filePath, "w+");
-    fileStream.writeSync(content);
-    fileStream.close();
-  } catch (error) {
-    hilog.error(0x0000, 'readFile', `readFile catch error, code: ${error.code}, message: ${error.message}`);
+    await fileStream.write(content);
+  } finally {
+    await fileStream.close();
   }
 }
