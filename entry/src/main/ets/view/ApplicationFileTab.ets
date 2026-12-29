@@ -13,11 +13,12 @@
  * limitations under the License.
  */
 
-import { readFile } from '../common/utils/ReadFile';
+import { hilog } from '@kit.PerformanceAnalysisKit';
 import { writeFile } from '../common/utils/WriteFile';
 
 @Component
 export struct ApplicationFileTab {
+  @StorageLink('fileIoBusy') fileIoBusy: boolean = false;
   // Used to record the read content.
   @State message: string = '';
   // Used to record the contents of a text box.
@@ -102,10 +103,20 @@ export struct ApplicationFileTab {
           .width($r('app.float.default_312'))
           .height($r('app.float.default_40'))
           // Write the information and clear the content so that the text box is cleared after you click Save.
-          .onClick(() => {
-            writeFile(this.content,this.fileName);
-            this.content = '';
-            this.fileName='';
+          .onClick(async () => {
+            if (this.fileIoBusy) {
+              return;
+            }
+            this.fileIoBusy = true;
+            try {
+              await writeFile(this.content, this.fileName);
+              this.content = '';
+              this.fileName = '';
+            } catch (error) {
+              hilog.error(0x0000, 'writeFile', `保存文件失败: ${error}`);
+            } finally {
+              this.fileIoBusy = false;
+            }
           })
         // Button($r('app.string.button2'))
         //   .width($r('app.float.default_312'))
@@ -120,5 +131,6 @@ export struct ApplicationFileTab {
     }
     .width('100%')
     .height('100%')
+    .enabled(!this.fileIoBusy)
   }
 }
